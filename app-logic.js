@@ -437,6 +437,7 @@ export function startOnboarding() {
 }
 
 export function openRoleSignup(role) {
+  if (role !== 'student') return; // mentors and companies get accounts from the admin only
   state.activeRoleModal = role;
   const modal = document.getElementById('modal-role-signup');
   if (modal) {
