@@ -406,6 +406,10 @@ export function navigateView(viewName) {
     openAdminLockModal();
     return;
   }
+  if ((viewName === 'mentor-app' || viewName === 'company-app') && !(state.currentUser && state.currentUser.role === (viewName === 'mentor-app' ? 'mentor' : 'company')) && !isAdminAuthenticated()) {
+    if (window.phiAccounts && window.phiAccounts.openLogin) window.phiAccounts.openLogin();
+    return;
+  }
   state.currentView = viewName;
   document.title = VIEW_TITLES[viewName] || VIEW_TITLES['landing'];
   updatePageMeta(viewName);
