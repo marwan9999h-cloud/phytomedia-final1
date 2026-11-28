@@ -6,18 +6,18 @@
   <title>φ To Media | الإعلام مش هواية. الإعلام هوية</title>
   <meta name="description" content="منظومة φ To Media المتكاملة لطلاب وخريجي كليات الإعلام، الخبراء والمنتورز، والمؤسسات الإعلامية في مصر. بطاقات Tima، بورتفوليو احترافي، ومعمل التحديات.">
   <meta name="theme-color" content="#1E1B4B">
-  <link rel="canonical" href="https://phytomedia-final2.phytomedia10.workers.dev/">
+  <link rel="canonical" href="https://phi2media.vercel.app/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="φ To Media">
   <meta property="og:title" content="φ To Media | الإعلام مش هواية. الإعلام هوية">
   <meta property="og:description" content="منظومة لطلاب وخريجي كليات الإعلام والمنتورز والمؤسسات: بطاقات Tima وCV وجلسات 1-on-1.">
-  <meta property="og:url" content="https://phytomedia-final2.phytomedia10.workers.dev/">
-  <meta property="og:image" content="https://phytomedia-final2.phytomedia10.workers.dev/og-image.png">
+  <meta property="og:url" content="https://phi2media.vercel.app/">
+  <meta property="og:image" content="https://phi2media.vercel.app/og-image.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:locale" content="ar_EG">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:image" content="https://phytomedia-final2.phytomedia10.workers.dev/og-image.png">
+  <meta name="twitter:image" content="https://phi2media.vercel.app/og-image.png">
 
   <!-- Favicon / App Icon with φ Symbol -->
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='28' fill='url(%23g)'/><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0%25' stop-color='%237C3AED'/><stop offset='100%25' stop-color='%23EC4899'/></linearGradient></defs><text x='50%25' y='68%25' dominant-baseline='middle' text-anchor='middle' font-family='Cairo, sans-serif' font-weight='900' font-size='68' fill='white'>φ</text></svg>">
@@ -171,14 +171,14 @@
     }
   </style>
 
-  <!-- html-to-image CDN (Crisp Arabic ligature rendering for RTL card capture) -->
-  <script defer src="https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js"></script>
-
-  <!-- jsPDF CDN -->
-  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-
-  <!-- html2canvas CDN -->
-  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <!-- PDF/image libs for CV download: loaded after the page is ready so they do not block first paint -->
+  <script>
+    window.addEventListener('load', function () {
+      var urls = ['https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js', 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js'];
+      var go = function () { urls.forEach(function (u) { var s = document.createElement('script'); s.src = u; s.async = true; document.head.appendChild(s); }); };
+      if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 3000 }); else setTimeout(go, 1500);
+    });
+  </script>
 
   <!-- Lucide Icons -->
   <script defer src="https://unpkg.com/lucide@1.82.0"></script>
