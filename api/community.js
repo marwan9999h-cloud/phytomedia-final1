@@ -26,6 +26,9 @@ async function ensure() {
   await sql('CREATE TABLE IF NOT EXISTS community_members (id text PRIMARY KEY, name text NOT NULL, token_hash text NOT NULL, created_at timestamptz NOT NULL DEFAULT now())');
   await sql('CREATE TABLE IF NOT EXISTS community_posts (id bigserial PRIMARY KEY, author_key text NOT NULL, author_name text NOT NULL, body text NOT NULL, hidden boolean NOT NULL DEFAULT false, created_at timestamptz NOT NULL DEFAULT now())');
   await sql('CREATE TABLE IF NOT EXISTS community_comments (id bigserial PRIMARY KEY, post_id bigint NOT NULL, author_key text NOT NULL, author_name text NOT NULL, body text NOT NULL, hidden boolean NOT NULL DEFAULT false, created_at timestamptz NOT NULL DEFAULT now())');
+  await sql('ALTER TABLE community_posts ADD COLUMN IF NOT EXISTS pinned boolean NOT NULL DEFAULT false');
+  await sql('CREATE TABLE IF NOT EXISTS community_likes (post_id bigint NOT NULL, author_key text NOT NULL, PRIMARY KEY (post_id, author_key))');
+  await sql('CREATE TABLE IF NOT EXISTS community_reports (kind text NOT NULL, item_id bigint NOT NULL, reporter_key text NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (kind, item_id, reporter_key))');
   await sql('CREATE TABLE IF NOT EXISTS community_bans (author_key text PRIMARY KEY, author_name text, created_at timestamptz NOT NULL DEFAULT now())');
 }
 
@@ -57,6 +60,7 @@ async function decorate(rows) {
     acc.forEach((a) => { info[a.id] = a; });
   }
   return rows.map((r) => {
+    if (r.author_key === 'admin') return { id: r.id, authorKey: 'admin', name: r.author_name, kind: 'admin', verified: true, avatar: '', body: r.body, hidden: !!r.hidden, pinned: !!r.pinned, createdAt: r.created_at, postId: r.post_id };
     const a = r.author_key.startsWith('a:') ? info[r.author_key.slice(2)] : null;
     return {
       id: r.id, authorKey: r.author_key,
@@ -64,7 +68,7 @@ async function decorate(rows) {
       kind: a ? a.role : 'student',
       verified: a ? !!a.verified : false,
       avatar: a && a.has_photo ? a.id : '',
-      body: r.body, hidden: !!r.hidden, createdAt: r.created_at, postId: r.post_id
+      body: r.body, hidden: !!r.hidden, pinned: !!r.pinned, createdAt: r.created_at, postId: r.post_id
     };
   });
 }
@@ -93,16 +97,23 @@ export default async function handler(req, res) {
     const isAdmin = adminOk(req);
 
     if (op === 'feed') {
-      const posts = await sql('SELECT * FROM community_posts' + (isAdmin ? '' : ' WHERE hidden = false') + ' ORDER BY id DESC LIMIT 40');
+      const posts = await sql('SELECT * FROM community_posts' + (isAdmin ? '' : ' WHERE hidden = false') + ' ORDER BY pinned DESC, id DESC LIMIT 40');
       const ids = posts.map((p) => p.id);
       const comments = ids.length ? await sql('SELECT * FROM community_comments WHERE post_id IN (' + ids.map((_, i) => '$' + (i + 1)).join(',') + ')' + (isAdmin ? '' : ' AND hidden = false') + ' ORDER BY id ASC LIMIT 600', ids) : [];
       const dp = await decorate(posts), dc = await decorate(comments);
       const me = await who(body);
+      const likes = {}, mine = {}, reps = {};
+      if (ids.length) {
+        const ph = ids.map((_, i) => '$' + (i + 1)).join(',');
+        (await sql('SELECT post_id, count(*)::int AS n FROM community_likes WHERE post_id IN (' + ph + ') GROUP BY post_id', ids)).forEach((x) => { likes[x.post_id] = x.n; });
+        if (me) (await sql('SELECT post_id FROM community_likes WHERE author_key = $1 AND post_id IN (' + ids.map((_, i) => '$' + (i + 2)).join(',') + ')', [me.key].concat(ids))).forEach((x) => { mine[x.post_id] = true; });
+        if (isAdmin) (await sql("SELECT kind, item_id, count(*)::int AS n FROM community_reports GROUP BY kind, item_id")).forEach((x) => { reps[x.kind + x.item_id] = x.n; });
+      }
       const banned = me ? (await sql('SELECT 1 FROM community_bans WHERE author_key = $1', [me.key])).length > 0 : false;
       return res.status(200).json({
         ok: true,
         me: me ? { key: me.key, name: me.name, kind: me.kind, verified: me.verified, banned } : null,
-        posts: dp.map((p) => Object.assign(p, { comments: dc.filter((c) => String(c.postId) === String(p.id)) }))
+        posts: dp.map((p) => Object.assign(p, { likes: likes[p.id] || 0, liked: !!mine[p.id], reports: reps['post' + p.id] || 0, comments: dc.filter((c) => String(c.postId) === String(p.id)).map((c) => Object.assign(c, { reports: reps['comment' + c.id] || 0 })) }))
       });
     }
 
@@ -121,10 +132,26 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: true, memberId: id, memberToken: token, name });
     }
 
-    if (op === 'post' || op === 'comment' || op === 'delete-own') {
+    if (op === 'post' || op === 'comment' || op === 'delete-own' || op === 'like' || op === 'report') {
       const me = await who(body);
       if (!me) return res.status(401).json({ ok: false });
       if ((await sql('SELECT 1 FROM community_bans WHERE author_key = $1', [me.key])).length) return res.status(403).json({ ok: false, error: 'banned' });
+      if (op === 'like') {
+        const pid = Number(body.postId);
+        if (!Number.isInteger(pid)) return res.status(400).json({ ok: false });
+        const had = await sql('DELETE FROM community_likes WHERE post_id = $1 AND author_key = $2 RETURNING 1', [pid, me.key]);
+        if (!had.length && (await sql('SELECT 1 FROM community_posts WHERE id = $1 AND hidden = false', [pid])).length) await sql('INSERT INTO community_likes (post_id, author_key) VALUES ($1, $2) ON CONFLICT DO NOTHING', [pid, me.key]);
+        return res.status(200).json({ ok: true });
+      }
+      if (op === 'report') {
+        const kind = body.kind === 'comment' ? 'comment' : 'post';
+        const id = Number(body.id);
+        if (!Number.isInteger(id)) return res.status(400).json({ ok: false });
+        await sql('INSERT INTO community_reports (kind, item_id, reporter_key) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', [kind, id, me.key]);
+        const n = (await sql('SELECT count(*)::int AS n FROM community_reports WHERE kind = $1 AND item_id = $2', [kind, id]))[0].n;
+        if (n >= 3) await sql('UPDATE ' + (kind === 'comment' ? 'community_comments' : 'community_posts') + ' SET hidden = true WHERE id = $1', [id]);
+        return res.status(200).json({ ok: true });
+      }
       if (op === 'post') {
         const text = clean(body.body, 1000);
         if (text.length < 2) return res.status(400).json({ ok: false });
@@ -169,6 +196,21 @@ export default async function handler(req, res) {
       if (!/^[as]:[A-Za-z0-9_-]+$/.test(key)) return res.status(400).json({ ok: false });
       if (body.banned === false) await sql('DELETE FROM community_bans WHERE author_key = $1', [key]);
       else await sql('INSERT INTO community_bans (author_key, author_name) VALUES ($1, $2) ON CONFLICT (author_key) DO NOTHING', [key, clean(body.name, 60)]);
+      return res.status(200).json({ ok: true });
+    }
+    if (op === 'announce') {
+      const text = clean(body.body, 1000);
+      if (text.length < 2) return res.status(400).json({ ok: false });
+      await sql("INSERT INTO community_posts (author_key, author_name, body, pinned) VALUES ('admin', 'إدارة φ To Media', $1, $2)", [text, body.pinned !== false]);
+      return res.status(200).json({ ok: true });
+    }
+    if (op === 'pin') {
+      await sql('UPDATE community_posts SET pinned = $1 WHERE id = $2', [!!body.pinned, Number(body.id)]);
+      return res.status(200).json({ ok: true });
+    }
+    if (op === 'clear-reports') {
+      await sql('DELETE FROM community_reports WHERE kind = $1 AND item_id = $2', [body.kind === 'comment' ? 'comment' : 'post', Number(body.id)]);
+      if (body.unhide) await sql('UPDATE ' + tbl + ' SET hidden = false WHERE id = $1', [Number(body.id)]);
       return res.status(200).json({ ok: true });
     }
     if (op === 'bans') {
