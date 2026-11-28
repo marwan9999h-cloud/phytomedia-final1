@@ -182,6 +182,7 @@
 
   <!-- Lucide Icons -->
   <script defer src="https://unpkg.com/lucide@1.82.0"></script>
+  <script defer src="/accounts.js"></script>
 
   <!-- Early Safe window.phiApp proxy to guarantee phiApp is NEVER undefined at any click time -->
   <script>
@@ -516,6 +517,7 @@
             <nav aria-label="روابط الموقع" style="display:flex;justify-content:center;gap:1.5rem;flex-wrap:wrap;margin-bottom:.5rem">
               <a href="#privacy" onclick="window.phiApp.navigateView('privacy'); return false;" style="color:#E9D5FF;font-weight:700;text-decoration:underline;text-underline-offset:4px">سياسة الخصوصية</a>
               <a href="#about" onclick="window.phiApp.navigateView('student-app'); window.phiApp.setStudentTab('about'); return false;" style="color:#E9D5FF;font-weight:700;text-decoration:underline;text-underline-offset:4px">عن φ To Media</a>
+              <a href="#login" onclick="window.phiAccounts && window.phiAccounts.openLogin(); return false;" style="color:#E9D5FF;font-weight:700;text-decoration:underline;text-underline-offset:4px">دخول المنتورز والمؤسسات</a>
             </nav>
             <p>© φ To Media. الإعلام مش هواية، الإعلام هوية.</p>
           </footer>
@@ -544,7 +546,7 @@
       </div>
 
       <!-- 3 Big Role Cards -->
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+      <div style="max-width:28rem;margin:0 auto">
         
         <!-- Card 1: طالب / خريج -->
         <div onclick="window.phiApp.openRoleSignup('student')" class="bg-white rounded-3xl p-8 border-2 border-purple-100 hover:border-[#7C3AED] shadow-xl hover:-translate-y-2 transition-all cursor-pointer group flex flex-col justify-between text-center relative overflow-hidden">
@@ -567,47 +569,7 @@
           </button>
         </div>
 
-        <!-- Card 2: خبير / منتور -->
-        <div onclick="window.phiApp.openRoleSignup('mentor')" class="bg-white rounded-3xl p-8 border-2 border-purple-100 hover:border-[#EC4899] shadow-xl hover:-translate-y-2 transition-all cursor-pointer group flex flex-col justify-between text-center relative overflow-hidden">
-          <div class="absolute top-0 right-0 left-0 h-2 bg-gradient-to-r from-[#EC4899] to-[#7C3AED]"></div>
-          <div>
-            <div class="w-20 h-20 rounded-3xl bg-pink-50 text-[#EC4899] flex items-center justify-center mx-auto mb-6 group-hover:scale-110 transition-transform shadow-inner">
-              <span class="text-4xl">🧠</span>
-            </div>
-            <h3 class="text-2xl font-black text-[#1E1B4B] group-hover:text-[#EC4899] transition-colors mb-2">خبير / منتور</h3>
-            <div class="text-xs font-bold text-[#7C3AED] bg-purple-50 py-1 px-3 rounded-full inline-block mb-4">
-              "عايز تساعد الجيل الجديد"
-            </div>
-            <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
-              قدّم خبرتك العملية في المونتاج أو الصحافة أو التصوير أو الإذاعة، واستقبل طلبات الحجز الفردية وتابع أرباحك وتقييماتك.
-            </p>
-          </div>
-          <button onclick="window.phiApp.openRoleSignup('mentor')" class="w-full mt-8 py-3.5 rounded-2xl bg-gradient-to-r from-[#7C3AED] to-[#EC4899] text-white font-black text-sm shadow-lg shadow-pink-500/25 flex items-center justify-center gap-2 cursor-pointer">
-            <span>دخول كخبير / منتور</span>
-            <i data-lucide="arrow-left" class="w-4 h-4"></i>
-          </button>
-        </div>
-
-        <!-- Card 3: شركة / صحيفة / قناة -->
-        <div onclick="window.phiApp.openRoleSignup('company')" class="bg-white rounded-3xl p-8 border-2 border-purple-100 hover:border-[#7C3AED] shadow-xl hover:-translate-y-2 transition-all cursor-pointer group flex flex-col justify-between text-center relative overflow-hidden">
-          <div class="absolute top-0 right-0 left-0 h-2 bg-gradient-to-r from-[#7C3AED] to-[#EC4899]"></div>
-          <div>
-            <div class="w-20 h-20 rounded-3xl bg-purple-50 text-[#7C3AED] flex items-center justify-center mx-auto mb-6 group-hover:scale-110 transition-transform shadow-inner">
-              <span class="text-4xl">🏢</span>
-            </div>
-            <h3 class="text-2xl font-black text-[#1E1B4B] group-hover:text-[#7C3AED] transition-colors mb-2">شركة / صحيفة / قناة</h3>
-            <div class="text-xs font-bold text-[#EC4899] bg-pink-50 py-1 px-3 rounded-full inline-block mb-4">
-              "عايزة تلاقي مواهب إعلامية"
-            </div>
-            <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
-              تصفح الـ Talent Pool لطلاب مصر بالفلترة حسب مهارات بطاقة Tima، وانشر فرص التدريب والتوظيف واستقبل المتقدمين.
-            </p>
-          </div>
-          <button onclick="window.phiApp.openRoleSignup('company')" class="w-full mt-8 py-3.5 rounded-2xl bg-gradient-to-r from-[#7C3AED] to-[#EC4899] text-white font-black text-sm shadow-lg shadow-pink-500/25 flex items-center justify-center gap-2 cursor-pointer">
-            <span>دخول كمؤسسة إعلامية</span>
-            <i data-lucide="arrow-left" class="w-4 h-4"></i>
-          </button>
-        </div>
+        <p style="margin-top:1.5rem;text-align:center;font-size:.8rem;color:#64748B;line-height:1.8">منتور أو مؤسسة إعلامية؟ الحسابات تُنشأ بعد التوثيق من فريق φ To Media. سجّل دخولك من رابط «دخول المنتورز والمؤسسات» أسفل الصفحة.</p>
 
       </div>
 
