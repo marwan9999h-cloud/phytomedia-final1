@@ -5,3 +5,4 @@ Secrets are set only as environment variables on the host: ADMIN_EMAIL, ADMIN_PA
 
 Set ADMIN_PASSWORD or ADMIN_PASSWORD_HASH (one of them).
 
+
