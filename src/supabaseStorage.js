@@ -11,7 +11,8 @@ export let isSupabaseConnected = true;
 export async function loadFromStorageEngine(state, INITIAL_DATA, checkAndApplyAutoBlock, loadCVAndPortfolio, syncCVWithTimaCard) {
   loadFromLocalStorage(state, INITIAL_DATA, checkAndApplyAutoBlock, loadCVAndPortfolio, syncCVWithTimaCard);
   try {
-    const res = await fetch(API_BASE + '/api/load');
+    let ltoken = null; try { ltoken = sessionStorage.getItem('phi_admin_token'); } catch (e) { ltoken = null; }
+    const res = await fetch(API_BASE + '/api/load', ltoken ? { headers: { 'Authorization': 'Bearer ' + ltoken } } : undefined);
     if (!res.ok || !(res.headers.get('content-type') || '').includes('application/json')) return;
     const dataMap = await res.json();
     if (Array.isArray(dataMap.mentors) && dataMap.mentors.length) state.mentors = dataMap.mentors;
