@@ -1,6 +1,6 @@
 // Server-side admin login (Vercel serverless function, free tier).
 // Secrets live only in Vercel environment variables, never in client code:
-//   ADMIN_EMAIL, ADMIN_PASSWORD_HASH (scrypt, "saltHex:hashHex"), ADMIN_TOKEN_SECRET
+//   ADMIN_EMAIL, ADMIN_TOKEN_SECRET, and ONE of: ADMIN_PASSWORD_HASH (scrypt, "saltHex:hashHex") or ADMIN_PASSWORD
 // If any is missing the endpoint refuses every login (fails closed).
 import crypto from 'node:crypto';
 
@@ -12,19 +12,26 @@ function safeEqual(a, b) {
 export default function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'POST') return res.status(405).json({ ok: false });
-  const { ADMIN_EMAIL, ADMIN_PASSWORD_HASH, ADMIN_TOKEN_SECRET } = process.env;
-  if (!ADMIN_EMAIL || !ADMIN_PASSWORD_HASH || !ADMIN_TOKEN_SECRET) {
+  const { ADMIN_EMAIL, ADMIN_PASSWORD_HASH, ADMIN_PASSWORD, ADMIN_TOKEN_SECRET } = process.env;
+  if (!ADMIN_EMAIL || !(ADMIN_PASSWORD_HASH || ADMIN_PASSWORD) || !ADMIN_TOKEN_SECRET) {
     return res.status(503).json({ ok: false });
   }
   let body = req.body;
   if (typeof body === 'string') { try { body = JSON.parse(body); } catch (e) { body = {}; } }
   const email = String((body && body.email) || '').trim().toLowerCase();
   const password = String((body && body.password) || '');
-  const [salt, hash] = ADMIN_PASSWORD_HASH.split(':');
   let ok = false;
   try {
-    const got = crypto.scryptSync(password, Buffer.from(salt, 'hex'), 64).toString('hex');
-    ok = safeEqual(got, hash) && safeEqual(email, ADMIN_EMAIL.trim().toLowerCase());
+    let passOk;
+    if (ADMIN_PASSWORD_HASH) {
+      const [salt, hash] = ADMIN_PASSWORD_HASH.split(':');
+      passOk = safeEqual(crypto.scryptSync(password, Buffer.from(salt, 'hex'), 64).toString('hex'), hash);
+    } else {
+      // Compare fixed-length digests so the check is constant-time.
+      const d = (x) => crypto.createHash('sha256').update(String(x)).digest('hex');
+      passOk = safeEqual(d(password), d(ADMIN_PASSWORD));
+    }
+    ok = passOk && safeEqual(email, ADMIN_EMAIL.trim().toLowerCase());
   } catch (e) { ok = false; }
   if (!ok) return res.status(401).json({ ok: false });
   const exp = Date.now() + 8 * 60 * 60 * 1000;
