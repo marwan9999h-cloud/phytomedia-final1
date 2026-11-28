@@ -12,6 +12,21 @@
       .catch(function () { return { ok: false, status: 0 }; });
   }
 
+  var BADGE = '<span title="حساب موثّق من φ To Media" style="display:inline-flex;align-items:center;gap:3px;background:#DBEAFE;color:#1D4ED8;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:800;vertical-align:middle">✓ موثّق</span>';
+  function compress(file) {
+    return new Promise(function (res, rej) {
+      if (!file || !/^image\/(jpeg|png|webp)$/.test(file.type)) return rej(new Error('type'));
+      var img = new Image(), url = URL.createObjectURL(file);
+      img.onload = function () {
+        var S = 256, c = document.createElement('canvas'); c.width = S; c.height = S;
+        var m = Math.min(img.width, img.height), sx = (img.width - m) / 2, sy = (img.height - m) / 2;
+        c.getContext('2d').drawImage(img, sx, sy, m, m, 0, 0, S, S);
+        URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg', 0.82));
+      };
+      img.onerror = function () { rej(new Error('img')); };
+      img.src = url;
+    });
+  }
   var INPUT = 'width:100%;box-sizing:border-box;padding:12px 14px;border-radius:12px;border:1px solid #DDD6FE;background:#FAF5FF;font-size:14px;outline:none;margin-top:6px;font-family:inherit';
   var BTN = 'width:100%;padding:13px;border-radius:14px;border:0;background:linear-gradient(90deg,#7C3AED,#EC4899);color:#fff;font-weight:800;font-size:14px;cursor:pointer;font-family:inherit';
 
@@ -95,15 +110,22 @@
       '<label style="font-size:12px;font-weight:700">النوع<select id="pa-role" style="' + INPUT + '"><option value="mentor">منتور</option><option value="company">مؤسسة</option></select></label>' +
       '<label style="font-size:12px;font-weight:700">الاسم<input id="pa-name" required maxlength="80" style="' + INPUT + '"></label>' +
       '<label style="font-size:12px;font-weight:700">البريد الإلكتروني<input id="pa-mail" type="email" required style="' + INPUT + '"></label>' +
+      '<label style="font-size:12px;font-weight:700">الصورة (ثابتة، لا يستطيع صاحب الحساب تغييرها)<input id="pa-photo" type="file" accept="image/jpeg,image/png,image/webp" style="' + INPUT + '"></label>' +
+      '<label style="font-size:12px;font-weight:700;display:flex;gap:8px;align-items:center;padding-bottom:12px"><input id="pa-ver" type="checkbox" style="width:18px;height:18px"> حساب موثّق ✓</label>' +
       '<button type="submit" style="' + BTN + '">إنشاء الحساب</button></form>' +
       '<div id="pa-result" style="margin-top:12px"></div>' +
       '<div id="pa-list" style="margin-top:14px"></div>';
     p.querySelector('#pa-create').onsubmit = function (e) {
       e.preventDefault();
       var res = p.querySelector('#pa-result'); res.innerHTML = '';
-      api({ op: 'create', role: p.querySelector('#pa-role').value, name: p.querySelector('#pa-name').value, email: p.querySelector('#pa-mail').value }, adminToken()).then(function (j) {
+      var file = p.querySelector('#pa-photo').files[0];
+      var pre = file ? compress(file).catch(function () { return null; }) : Promise.resolve('');
+      pre.then(function (photo) {
+        if (photo === null) return { ok: false, error: 'photo' };
+        return api({ op: 'create', role: p.querySelector('#pa-role').value, name: p.querySelector('#pa-name').value, email: p.querySelector('#pa-mail').value, photo: photo, verified: p.querySelector('#pa-ver').checked }, adminToken());
+      }).then(function (j) {
         if (j.ok) { showPw(res, j.account.name + ' (' + j.account.email + ')', j.tempPassword); p.querySelector('#pa-create').reset(); loadList(p); }
-        else res.innerHTML = '<div style="color:#E11D48;font-weight:700;font-size:13px">' + (j.error === 'exists' ? 'هذا البريد مسجل بالفعل.' : j.error === 'reserved' ? 'هذا البريد محجوز.' : j.status === 401 ? 'انتهت جلسة الإدارة. سجّل الدخول من جديد.' : 'تعذر إنشاء الحساب.') + '</div>';
+        else res.innerHTML = '<div style="color:#E11D48;font-weight:700;font-size:13px">' + (j.error === 'photo' ? 'الصورة غير صالحة. استخدم JPG أو PNG أو WebP.' : j.error === 'exists' ? 'هذا البريد مسجل بالفعل.' : j.error === 'reserved' ? 'هذا البريد محجوز.' : j.status === 401 ? 'انتهت جلسة الإدارة. سجّل الدخول من جديد.' : 'تعذر إنشاء الحساب.') + '</div>';
       });
     };
     loadList(p);
@@ -128,11 +150,25 @@
       if (!j.accounts.length) { box.innerHTML = '<div style="font-size:12px;color:#64748B">لا توجد حسابات بعد.</div>'; return; }
       box.innerHTML = j.accounts.map(function (a) {
         return '<div style="display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:10px 0;border-top:1px solid #F1F5F9">' +
-          '<div><div style="font-weight:800;font-size:13px">' + esc(a.name) + ' <span style="font-size:11px;font-weight:700;color:#7C3AED">' + (a.role === 'mentor' ? 'منتور' : 'مؤسسة') + '</span></div>' +
-          '<div style="font-size:12px;color:#64748B;direction:ltr;text-align:right">' + esc(a.email) + (a.mustChange ? ' · لم يغيّر كلمة المرور بعد' : '') + '</div></div>' +
-          '<div><button data-reset="' + esc(a.id) + '" style="padding:7px 12px;border-radius:10px;border:0;background:#EDE9FE;color:#5B21B6;font-weight:700;cursor:pointer;font-size:12px;font-family:inherit">كلمة مرور جديدة</button> ' +
+          '<div style="display:flex;gap:10px;align-items:center"><div style="width:44px;height:44px;border-radius:14px;overflow:hidden;background:#EDE9FE;flex:none;display:flex;align-items:center;justify-content:center;font-size:20px">' + (a.photo ? '<img alt="" src="' + esc(a.photo) + '" style="width:100%;height:100%;object-fit:cover">' : (a.role === 'mentor' ? '🧠' : '🏢')) + '</div><div><div style="font-weight:800;font-size:13px">' + esc(a.name) + ' ' + (a.verified ? BADGE : '') + ' <span style="font-size:11px;font-weight:700;color:#7C3AED">' + (a.role === 'mentor' ? 'منتور' : 'مؤسسة') + '</span></div>' +
+          '<div style="font-size:12px;color:#64748B;direction:ltr;text-align:right">' + esc(a.email) + (a.mustChange ? ' · لم يغيّر كلمة المرور بعد' : '') + '</div></div></div>' +
+          '<div><button data-edit="' + esc(a.id) + '" style="padding:7px 12px;border-radius:10px;border:0;background:#E0F2FE;color:#075985;font-weight:700;cursor:pointer;font-size:12px;font-family:inherit">تعديل</button> ' +
+          '<button data-ver="' + esc(a.id) + '" data-v="' + (a.verified ? '1' : '0') + '" style="padding:7px 12px;border-radius:10px;border:0;background:#DBEAFE;color:#1D4ED8;font-weight:700;cursor:pointer;font-size:12px;font-family:inherit">' + (a.verified ? 'إلغاء التوثيق' : 'توثيق ✓') + '</button> ' +
+          '<button data-reset="' + esc(a.id) + '" style="padding:7px 12px;border-radius:10px;border:0;background:#EDE9FE;color:#5B21B6;font-weight:700;cursor:pointer;font-size:12px;font-family:inherit">كلمة مرور جديدة</button> ' +
           '<button data-del="' + esc(a.id) + '" style="padding:7px 12px;border-radius:10px;border:0;background:#FFE4E6;color:#BE123C;font-weight:700;cursor:pointer;font-size:12px;font-family:inherit">حذف</button></div></div>';
       }).join('');
+      box.querySelectorAll('[data-ver]').forEach(function (b) {
+        b.onclick = function () {
+          api({ op: 'update', id: b.getAttribute('data-ver'), verified: b.getAttribute('data-v') !== '1' }, adminToken()).then(function () { loadList(p); });
+        };
+      });
+      box.querySelectorAll('[data-edit]').forEach(function (b) {
+        b.onclick = function () {
+          var id = b.getAttribute('data-edit');
+          var acc = j.accounts.filter(function (x) { return x.id === id; })[0];
+          editUI(acc, function () { loadList(p); });
+        };
+      });
       box.querySelectorAll('[data-reset]').forEach(function (b) {
         b.onclick = function () {
           var id = b.getAttribute('data-reset');
@@ -149,12 +185,82 @@
     });
   }
 
+  function editUI(acc, done) {
+    var f = el('form', '');
+    f.innerHTML = '<h3 style="margin:0 0 12px;font-size:18px;font-weight:900">تعديل الحساب</h3>' +
+      '<label style="font-size:12px;font-weight:700">الاسم<input id="pe-name" required maxlength="80" value="' + esc(acc.name) + '" style="' + INPUT + '"></label>' +
+      '<div style="height:10px"></div>' +
+      '<div style="display:flex;gap:12px;align-items:center"><div id="pe-prev" style="width:64px;height:64px;border-radius:18px;overflow:hidden;background:#EDE9FE;flex:none;display:flex;align-items:center;justify-content:center;font-size:28px">' + (acc.photo ? '<img alt="" src="' + esc(acc.photo) + '" style="width:100%;height:100%;object-fit:cover">' : (acc.role === 'mentor' ? '🧠' : '🏢')) + '</div>' +
+      '<label style="font-size:12px;font-weight:700;flex:1">صورة جديدة<input id="pe-photo" type="file" accept="image/jpeg,image/png,image/webp" style="' + INPUT + '"></label></div>' +
+      '<label style="font-size:12px;font-weight:700;display:block;margin-top:10px"><input id="pe-rm" type="checkbox"> حذف الصورة</label>' +
+      '<div id="pe-err" style="color:#E11D48;font-size:12px;font-weight:700;margin:10px 0 0;min-height:16px" role="alert"></div>' +
+      '<button type="submit" style="' + BTN + ';margin-top:8px">حفظ</button>' +
+      '<button type="button" id="pe-cancel" style="width:100%;margin-top:8px;padding:11px;border-radius:14px;border:0;background:#F1F5F9;font-weight:700;cursor:pointer;font-family:inherit">إلغاء</button>';
+    var ov = modal(f);
+    f.querySelector('#pe-cancel').onclick = function () { ov.remove(); };
+    f.onsubmit = function (e) {
+      e.preventDefault();
+      var file = f.querySelector('#pe-photo').files[0];
+      var pre = file ? compress(file).catch(function () { return null; }) : Promise.resolve('');
+      pre.then(function (photo) {
+        if (photo === null) { f.querySelector('#pe-err').textContent = 'الصورة غير صالحة. استخدم JPG أو PNG أو WebP.'; return null; }
+        var body = { op: 'update', id: acc.id, name: f.querySelector('#pe-name').value, removePhoto: f.querySelector('#pe-rm').checked };
+        if (photo) body.photo = photo;
+        return api(body, adminToken());
+      }).then(function (j) {
+        if (!j) return;
+        if (j.ok) { ov.remove(); done(); } else f.querySelector('#pe-err').textContent = 'تعذر الحفظ.';
+      });
+    };
+  }
+
+  /* ---------- Account side: name, photo and verified badge come from the server and are read-only ---------- */
+  var acct = null, lastSync = 0;
+  function acctToken() { try { return sessionStorage.getItem('phi_acct_token'); } catch (e) { return null; } }
+  function syncAcct() {
+    var tk = acctToken();
+    if (!tk || Date.now() - lastSync < 60000) return;
+    lastSync = Date.now();
+    api({ op: 'me', token: tk }).then(function (j) {
+      if (j.ok) {
+        acct = j.user;
+        try { var u = JSON.parse(localStorage.getItem(USER_KEY) || 'null'); if (u && u.id === acct.id) { u.name = acct.name; u.photo = acct.photo; u.verified = acct.verified; localStorage.setItem(USER_KEY, JSON.stringify(u)); } } catch (e) {}
+      } else if (j.status === 401) { try { sessionStorage.removeItem('phi_acct_token'); } catch (e) {} acct = null; }
+    });
+  }
+  function applyAcct() {
+    if (!acct) return;
+    var id = acct.role === 'mentor' ? 'mentor-dash-name' : 'company-dash-name';
+    var view = document.getElementById(acct.role === 'mentor' ? 'view-mentor-app' : 'view-company-app');
+    var nameEl = document.getElementById(id);
+    if (!view || view.classList.contains('hidden') || !nameEl) return;
+    if (nameEl.textContent !== acct.name) nameEl.textContent = acct.name;
+    var row = nameEl.closest('.flex.items-center.gap-4');
+    var av = row && row.firstElementChild;
+    if (av && acct.photo && !av.getAttribute('data-locked')) {
+      av.setAttribute('data-locked', '1'); av.innerHTML = '';
+      var im = document.createElement('img'); im.alt = acct.name; im.src = acct.photo;
+      im.style.cssText = 'width:100%;height:100%;object-fit:cover;border-radius:inherit';
+      av.style.overflow = 'hidden'; av.appendChild(im);
+    }
+    var b = nameEl.parentElement.querySelector('[data-acct-badge]');
+    if (acct.verified && !b) { var s = el('span', '', BADGE); s.setAttribute('data-acct-badge', '1'); nameEl.parentElement.insertBefore(s, nameEl.nextSibling); }
+    else if (!acct.verified && b) b.remove();
+    if (acct.role === 'mentor') {
+      var e1 = document.getElementById('mentor-dash-earnings'); if (e1) e1.textContent = '0 ج.م';
+      var sp = document.getElementById('mentor-dash-specialty'); if (sp) sp.textContent = 'حساب منتور من φ To Media';
+    } else {
+      var ty = document.getElementById('company-dash-type'); if (ty) ty.textContent = 'مؤسسة إعلامية';
+    }
+  }
+
   function tick() {
+    syncAcct(); applyAcct();
     var v = document.getElementById('view-admin-app');
     var has = document.getElementById('pa-admin-panel');
     var visible = v && !v.classList.contains('hidden') && adminToken();
     if (visible && !has) v.insertBefore(buildPanel(), v.firstChild);
     else if (!visible && has) has.remove();
   }
-  setInterval(tick, 1000);
+  setInterval(tick, 800);
 })();
