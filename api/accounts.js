@@ -4,6 +4,8 @@
 //   op=list             (admin token)                            -> { ok, accounts }
 //   op=create           (admin token) { role, name, email }      -> { ok, account, tempPassword }  (shown once)
 //   op=reset            (admin token) { id }                     -> { ok, tempPassword }           (shown once)
+//   op=me               { token }                                -> { ok, user }  (name, photo, verified as set by the admin)
+//   op=update           (admin token) { id, name?, photo?, removePhoto?, verified? } -> { ok }
 //   op=remove           (admin token) { id }                     -> { ok }
 // Passwords are stored only as salted scrypt hashes. Needs DATABASE_URL and ADMIN_TOKEN_SECRET.
 import crypto from 'node:crypto';
@@ -52,8 +54,11 @@ function adminOk(req) {
 }
 async function ensure() {
   await sql('CREATE TABLE IF NOT EXISTS accounts (id text PRIMARY KEY, email text UNIQUE NOT NULL, role text NOT NULL, name text NOT NULL, pass_hash text NOT NULL, must_change boolean NOT NULL DEFAULT true, created_at timestamptz NOT NULL DEFAULT now())');
+  await sql('ALTER TABLE accounts ADD COLUMN IF NOT EXISTS photo text');
+  await sql('ALTER TABLE accounts ADD COLUMN IF NOT EXISTS verified boolean NOT NULL DEFAULT false');
 }
-const pub = (r) => ({ id: r.id, email: r.email, role: r.role, name: r.name, mustChange: !!r.must_change, createdAt: r.created_at });
+function okPhoto(p) { return typeof p === 'string' && p.length <= 120000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(p); }
+const pub = (r) => ({ id: r.id, email: r.email, role: r.role, name: r.name, photo: r.photo || '', verified: !!r.verified, mustChange: !!r.must_change, createdAt: r.created_at });
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
@@ -88,9 +93,16 @@ export default async function handler(req, res) {
       await sql('UPDATE accounts SET pass_hash = $1, must_change = false WHERE id = $2', [hashPw(np), p.id]);
       return res.status(200).json({ ok: true });
     }
+    if (op === 'me') {
+      const p = readToken(body.token);
+      if (!p) return res.status(401).json({ ok: false });
+      const rows = await sql('SELECT * FROM accounts WHERE id = $1', [p.id]);
+      if (!rows[0]) return res.status(401).json({ ok: false });
+      return res.status(200).json({ ok: true, user: pub(rows[0]) });
+    }
     if (!adminOk(req)) return res.status(401).json({ ok: false });
     if (op === 'list') {
-      const rows = await sql('SELECT id, email, role, name, must_change, created_at FROM accounts ORDER BY created_at DESC LIMIT 500');
+      const rows = await sql('SELECT id, email, role, name, photo, verified, must_change, created_at FROM accounts ORDER BY created_at DESC LIMIT 500');
       return res.status(200).json({ ok: true, accounts: rows.map(pub) });
     }
     if (op === 'create') {
@@ -101,10 +113,26 @@ export default async function handler(req, res) {
       if (email === String(process.env.ADMIN_EMAIL || '').trim().toLowerCase()) return res.status(400).json({ ok: false, error: 'reserved' });
       const exists = await sql('SELECT 1 FROM accounts WHERE email = $1', [email]);
       if (exists.length) return res.status(409).json({ ok: false, error: 'exists' });
+      const photo = body.photo ? String(body.photo) : '';
+      if (photo && !okPhoto(photo)) return res.status(400).json({ ok: false, error: 'photo' });
       const pw = tempPassword();
       const id = (role === 'mentor' ? 'mentor-' : 'company-') + crypto.randomBytes(6).toString('hex');
-      await sql('INSERT INTO accounts (id, email, role, name, pass_hash) VALUES ($1, $2, $3, $4, $5)', [id, email, role, name, hashPw(pw)]);
+      await sql('INSERT INTO accounts (id, email, role, name, pass_hash, photo, verified) VALUES ($1, $2, $3, $4, $5, $6, $7)', [id, email, role, name, hashPw(pw), photo, !!body.verified]);
       return res.status(200).json({ ok: true, account: { id, email, role, name }, tempPassword: pw });
+    }
+    if (op === 'update') {
+      const id = String(body.id || '');
+      const rows = await sql('SELECT * FROM accounts WHERE id = $1', [id]);
+      if (!rows[0]) return res.status(404).json({ ok: false });
+      const cur = rows[0];
+      const name = body.name != null ? String(body.name).trim().slice(0, 80) : cur.name;
+      if (!name) return res.status(400).json({ ok: false });
+      let photo = cur.photo || '';
+      if (body.removePhoto) photo = '';
+      if (body.photo) { if (!okPhoto(String(body.photo))) return res.status(400).json({ ok: false, error: 'photo' }); photo = String(body.photo); }
+      const verified = body.verified != null ? !!body.verified : !!cur.verified;
+      await sql('UPDATE accounts SET name = $1, photo = $2, verified = $3 WHERE id = $4', [name, photo, verified, id]);
+      return res.status(200).json({ ok: true });
     }
     if (op === 'reset') {
       const pw = tempPassword();
