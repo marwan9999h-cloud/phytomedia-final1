@@ -12,7 +12,7 @@
       .catch(function () { return { ok: false, status: 0 }; });
   }
 
-  var BADGE = '<span title="حساب موثّق من φ To Media" style="display:inline-flex;align-items:center;gap:3px;background:#DBEAFE;color:#1D4ED8;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:800;vertical-align:middle">✓ موثّق</span>';
+  var BADGE = '<span title="حساب موثّق من φ To Media" style="display:inline-flex;align-items:center;gap:3px;background:#DBEAFE;color:#1D4ED8;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:800;vertical-align:middle;white-space:nowrap">✓ موثّق</span>';
   function compress(file) {
     return new Promise(function (res, rej) {
       if (!file || !/^image\/(jpeg|png|webp)$/.test(file.type)) return rej(new Error('type'));
@@ -231,6 +231,7 @@
   }
   function applyAcct() {
     if (!acct) return;
+    var nv = document.getElementById('nav-username'); if (nv && nv.textContent !== acct.name) nv.textContent = acct.name;
     var id = acct.role === 'mentor' ? 'mentor-dash-name' : 'company-dash-name';
     var view = document.getElementById(acct.role === 'mentor' ? 'view-mentor-app' : 'view-company-app');
     var nameEl = document.getElementById(id);
