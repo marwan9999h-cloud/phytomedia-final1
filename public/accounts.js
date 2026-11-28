@@ -106,15 +106,16 @@
     p.id = 'pa-admin-panel';
     p.innerHTML = '<h3 style="margin:0 0 4px;font-size:18px;font-weight:900">حسابات المنتورز والمؤسسات</h3>' +
       '<p style="margin:0 0 14px;font-size:12px;color:#64748B">أنشئ حساب بعد التوثيق. تظهر كلمة المرور المؤقتة مرة واحدة هنا فقط، سلّمها للشخص بنفسك (لا ترسلها في محادثة عامة).</p>' +
+      '<div id="pa-result" style="margin-bottom:12px"></div>' +
+      '<div id="pa-list" style="margin-bottom:14px"></div>' +
+      '<details id="pa-det" style="border:2px dashed #DDD6FE;border-radius:16px;padding:12px"><summary style="cursor:pointer;font-weight:800;font-size:14px;color:#6D28D9">➕ إضافة حساب جديد</summary><div style="height:10px"></div>' +
       '<form id="pa-create" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;align-items:end">' +
       '<label style="font-size:12px;font-weight:700">النوع<select id="pa-role" style="' + INPUT + '"><option value="mentor">منتور</option><option value="company">مؤسسة</option></select></label>' +
       '<label style="font-size:12px;font-weight:700">الاسم<input id="pa-name" required maxlength="80" style="' + INPUT + '"></label>' +
       '<label style="font-size:12px;font-weight:700">البريد الإلكتروني<input id="pa-mail" type="email" required style="' + INPUT + '"></label>' +
       '<label style="font-size:12px;font-weight:700">الصورة (ثابتة، لا يستطيع صاحب الحساب تغييرها)<input id="pa-photo" type="file" accept="image/jpeg,image/png,image/webp" style="' + INPUT + '"></label>' +
       '<label style="font-size:12px;font-weight:700;display:flex;gap:8px;align-items:center;padding-bottom:12px"><input id="pa-ver" type="checkbox" style="width:18px;height:18px"> حساب موثّق ✓</label>' +
-      '<button type="submit" style="' + BTN + '">إنشاء الحساب</button></form>' +
-      '<div id="pa-result" style="margin-top:12px"></div>' +
-      '<div id="pa-list" style="margin-top:14px"></div>';
+      '<button type="submit" style="' + BTN + '">إنشاء الحساب</button></form></details>';
     p.querySelector('#pa-create').onsubmit = function (e) {
       e.preventDefault();
       var res = p.querySelector('#pa-result'); res.innerHTML = '';
