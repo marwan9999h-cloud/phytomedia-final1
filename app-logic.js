@@ -937,6 +937,7 @@ export function submitRoleSignup() {
     state.timaCard.name = name;
     state.timaCard.department = dept;
     state.timaCard.gradYear = gradYear;
+    try { fetch('/api/notify-signup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: String(name).split(' ')[0], university: univ }) }).catch(function () {}); } catch (e) { /* notice is best effort */ }
 
     saveToStorage();
     closeRoleSignup();
