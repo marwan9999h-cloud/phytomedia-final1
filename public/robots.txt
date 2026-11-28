@@ -1,1 +1,4 @@
-
+User-agent: *
+Allow: /
+Disallow: /admin
+Sitemap: https://phi2media.vercel.app/sitemap.xml
