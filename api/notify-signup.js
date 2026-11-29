@@ -1,5 +1,5 @@
 // POST /api/notify-signup: sends a minimal Telegram notice when a regular user signs up.
-// Payload sent to Telegram: first name, university, time. No email, phone or password.
+// Payload sent to Telegram: first name, university, time. (bot token rotated) No email, phone or password.
 // Env (Vercel only, never in code): TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID. Inert if either is missing.
 const recent = new Map();
 
